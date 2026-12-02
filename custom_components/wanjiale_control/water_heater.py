@@ -65,24 +65,30 @@ class WanjialeWaterHeaterEntity(WanjialeDiagnosticEntity, WaterHeaterEntity):
     # ------------------------------------------------------------------
     # 能力
     # ------------------------------------------------------------------
+    def _has_real_modes(self) -> bool:
+        """设备是否具备真实模式表（与「仅用开关作为运行模式」区分）。"""
+        return bool(
+            self._device.has_feature("模式切换")
+            and getattr(self.role, "supports_mode_selection", True)
+        )
+
     @property
     def supported_features(self) -> WaterHeaterEntityFeature:
-        features = WaterHeaterEntityFeature.ON_OFF
+        # HA 的 water_heater 表盘弹窗只为 OPERATION_MODE 渲染底部的开关/模式按钮，
+        # 因此无模式表的机型也声明 OPERATION_MODE，用 ["off", "on"] 承载表盘上的电源开关，
+        # 同时兼容 HomeKit 桥接温控器的开关控制。
+        features = WaterHeaterEntityFeature.ON_OFF | WaterHeaterEntityFeature.OPERATION_MODE
         # 设定温度：由角色声明「该机型是否可设温」（未实现该成员者按 True 处理，
         # 既有行为不变）。008 的温控点随机型变、个别机型没有 `points.temp`，
         # 此时不暴露温度控件，避免出现「点了才报『该机型不支持设定温度』」的假控件。
         if getattr(self.role, "supports_target_temperature", True):
             features |= WaterHeaterEntityFeature.TARGET_TEMPERATURE
-        # 模式切换：机型模板没有模式表时不暴露模式选择，避免给出空的假下拉框。
-        # 未实现该成员的角色按 True 处理。
-        if self._device.has_feature("模式切换") and getattr(
-            self.role, "supports_mode_selection", True
-        ):
-            features |= WaterHeaterEntityFeature.OPERATION_MODE
         return features
 
     @property
     def operation_list(self) -> List[str]:
+        if not self._has_real_modes():
+            return ["off", "on"]
         modes = self.role.mode_names()
         # 按模式号排序，并去重（同名的模式只保留一个）
         names: List[str] = []
@@ -111,15 +117,14 @@ class WanjialeWaterHeaterEntity(WanjialeDiagnosticEntity, WaterHeaterEntity):
 
     @property
     def current_operation(self) -> Optional[str]:
-        mode = self.role.current_mode
-        if mode is not None:
-            return self.role.mode_names().get(mode)
-        # 无模式点的机型（如 FW3/BA5/DW3）：HA 以 current_operation 作为主实体状态，
-        # 回退为开关状态以避免界面一直显示「未知」。
-        if not getattr(self.role, "supports_mode_selection", True):
-            power = self.role.is_power_on
-            if power is not None:
-                return "on" if power else "off"
+        if self._has_real_modes():
+            mode = self.role.current_mode
+            if mode is not None:
+                return self.role.mode_names().get(mode)
+            return None
+        power = self.role.is_power_on
+        if power is not None:
+            return "on" if power else "off"
         return None
 
     @property
@@ -147,6 +152,14 @@ class WanjialeWaterHeaterEntity(WanjialeDiagnosticEntity, WaterHeaterEntity):
         self._control(self.role.set_temperature, int(round(float(temperature))))
 
     def set_operation_mode(self, operation_mode: str) -> None:
+        if not self._has_real_modes():
+            if operation_mode == "on":
+                self._control(self.role.turn_on)
+                return
+            if operation_mode == "off":
+                self._control(self.role.turn_off)
+                return
+            raise HomeAssistantError(f"未知模式：{operation_mode}")
         for mode_id, name in self.role.mode_names().items():
             if name == operation_mode:
                 self._control(self.role.set_mode, mode_id)
