@@ -17,12 +17,14 @@ from . import specs as platform_specs
 # 与 `requires_model_entry` 互补：后者拦「根本没进机型表」，本集合拦「已进表但判高危」。
 #   原生 6：D03/D04/D05/D07/D08/TRM（点位未收录，待独立取证）
 #   存疑 6：CKQ（新旧编号混用）、TOU/TTH（页面自相矛盾）、AVX/GOX（疑似空气能）、DXV（遥控器配件）
-#   温度落 102 的 9 个：与模式点共用 dpid，静态无法判定设备侧语义
+#   温度落 102 的 8 个：与模式点共用 dpid，静态无法判定设备侧语义
+#   （WJL_008_ZWD = 万家乐电热水器FW3/BA5/DW3 已实机确认 101=电源、102=设定温度 30~75°C、
+#    104=当前热水量、105=当前温度，移出只读列表）
 READONLY_MODELS = frozenset({
     "WJL_008_CKQ", "WJL_008_TOU", "WJL_008_TTH", "WJL_008_AVX", "WJL_008_GOX", "WJL_008_DXV",
     "WJL_008_D03", "WJL_008_D04", "WJL_008_D05", "WJL_008_D07", "WJL_008_D08", "WJL_008_TRM",
     "WJL_008_DJV", "WJL_008_GGE", "WJL_008_LKA", "WJL_008_MFU", "WJL_008_PZH",
-    "WJL_008_RBD", "WJL_008_TKJ", "WJL_008_WTI", "WJL_008_ZWD",
+    "WJL_008_RBD", "WJL_008_TKJ", "WJL_008_WTI",
 })
 
 
