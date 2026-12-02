@@ -25,11 +25,17 @@ _LOGGER = logging.getLogger(__name__)
 REFRESH_DELAY = 2.0
 
 
+def _sanitize_device_name(name: str) -> str:
+    """清理设备名中 HomeKit 不允许的斜杠等特殊字符，避免桥接后无法重命名或分房间。"""
+    return str(name or "").replace("/", "-").replace("\\", "-").strip()
+
+
 def device_info(dev: WanjialeDevice) -> DeviceInfo:
     """构造 Home Assistant 的 DeviceInfo。"""
+    raw_name = dev.name or dev.did
     return DeviceInfo(
         identifiers={(DOMAIN, dev.did)},
-        name=dev.name or dev.did,
+        name=_sanitize_device_name(raw_name) or dev.did,
         manufacturer="万家乐 (Wanjiale)",
         model=dev.model or dev.category_cn,
         sw_version=dev.ver or None,
