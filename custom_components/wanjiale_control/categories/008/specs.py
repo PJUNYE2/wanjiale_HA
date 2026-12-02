@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
-from ...specs import BinarySensorSpec, SensorSpec, SwitchSpec
+from ...specs import BinarySensorSpec, NumberSpec, SensorSpec, SwitchSpec
 
 # 辅助开关默认图标（按规范功能名；缺失则退回通用热水器图标）
 _AUX_ICON: Dict[str, str] = {
@@ -50,8 +50,20 @@ def _aux(device: Any) -> Tuple[Dict[str, Any], ...]:
 
 
 def switch_specs(device: Any) -> Tuple[SwitchSpec, ...]:
-    """按机型 aux 列表生成开关实体（dpid / 中文标签 / 键都随机型变）。"""
+    """按机型电源点与 aux 列表生成开关实体（dpid / 中文标签 / 键都随机型变）。"""
     specs = []
+    power_pt = _points(device).get("power") or {}
+    if power_pt.get("dpid"):
+        specs.append(
+            SwitchSpec(
+                feature="开关机",
+                key="power",
+                name="电源",
+                icon="mdi:power",
+                method="set_power",
+                state_key="power_on",
+            )
+        )
     for item in _aux(device):
         feature = str(item["feature"])
         key = str(item.get("key") or feature)
@@ -67,6 +79,27 @@ def switch_specs(device: Any) -> Tuple[SwitchSpec, ...]:
             )
         )
     return tuple(specs)
+
+
+def number_specs(device: Any) -> Tuple[NumberSpec, ...]:
+    """设定温度（调温）独立数值实体，方便在设备页直接调节温度。"""
+    temp_pt = _points(device).get("temp") or {}
+    if not temp_pt.get("dpid"):
+        return ()
+    return (
+        NumberSpec(
+            feature=None,
+            key="target_temp",
+            name="调温",
+            icon="mdi:thermometer-lines",
+            method="set_temperature",
+            state_key="target_temp",
+            min_value=float(temp_pt.get("min", 30)),
+            max_value=float(temp_pt.get("max", 75)),
+            step=float(temp_pt.get("step", 1)),
+            unit="°C",
+        ),
+    )
 
 
 def sensor_specs(device: Any) -> Tuple[SensorSpec, ...]:
@@ -134,6 +167,7 @@ def binary_sensor_specs(device: Any) -> Tuple[BinarySensorSpec, ...]:
 # 平台名 → 「按设备生成 spec 表」的函数（核心 `registry._resolve_specs()` 会传入 device）
 PLATFORM_SPECS = {
     "switch": switch_specs,
+    "number": number_specs,
     "sensor": sensor_specs,
     "binary_sensor": binary_sensor_specs,
 }

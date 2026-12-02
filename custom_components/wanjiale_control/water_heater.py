@@ -112,9 +112,15 @@ class WanjialeWaterHeaterEntity(WanjialeDiagnosticEntity, WaterHeaterEntity):
     @property
     def current_operation(self) -> Optional[str]:
         mode = self.role.current_mode
-        if mode is None:
-            return None
-        return self.role.mode_names().get(mode)
+        if mode is not None:
+            return self.role.mode_names().get(mode)
+        # 无模式点的机型（如 FW3/BA5/DW3）：HA 以 current_operation 作为主实体状态，
+        # 回退为开关状态以避免界面一直显示「未知」。
+        if not getattr(self.role, "supports_mode_selection", True):
+            power = self.role.is_power_on
+            if power is not None:
+                return "on" if power else "off"
+        return None
 
     @property
     def min_temp(self) -> float:

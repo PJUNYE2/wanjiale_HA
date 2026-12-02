@@ -34,7 +34,7 @@ def build_plugin() -> CategoryPlugin:
         product=f008.PRODUCT,
         category_cn=f008.CATEGORY,
         device_class=WanjialeElectricWaterHeater,
-        platforms=frozenset({"water_heater", "switch", "sensor", "binary_sensor"}),
+        platforms=frozenset({"water_heater", "switch", "number", "sensor", "binary_sensor"}),
         features=f008.FEATURES,
         # 值是 Callable[[device], Tuple[Spec, ...]]：008 的实体名单与 dpid 都随机型变
         specs=platform_specs.PLATFORM_SPECS,

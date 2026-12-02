@@ -241,6 +241,8 @@ class WanjialeDevice:
         self.online: bool = True
         # 连续「两通道都失败」轮数，达到 REACHABLE_FAIL_THRESHOLD 转不可用
         self._query_fail_streak: int = 0
+        # 最近一次成功通信使用的通道："lan" / "cloud" / None
+        self.last_channel: Optional[str] = None
 
         # 局域网控制参数
         self.local_host: Optional[str] = raw_device.get("lanIp")
@@ -592,6 +594,7 @@ class WanjialeDevice:
             raise WanjialeControlError(f"云端连接不可用：{err}") from err
         try:
             self._protocol.send_control_async(self.did, as_str)
+            self.last_channel = "cloud"
         except Exception as err:  # noqa: BLE001
             raise WanjialeControlError(f"云端下发失败：{err}") from err
 
@@ -616,6 +619,7 @@ class WanjialeDevice:
                     _LOGGER.warning("局域网认证失败，本次控制回退云端")
                     return False
             self._protocol.send_local_control(self.did, as_str, old_device=self.is_old)
+            self.last_channel = "lan"
             return True
         except LocalTransportUnsupported as err:
             # 老设备 + 局域网只支持单键；多键改走云端（云端不受该限制），
@@ -1973,6 +1977,9 @@ class WanjialeApi:
         except Exception as err:  # noqa: BLE001
             # 该函数内部已兜住常规失败，走到这里属意料之外；有退避窗口，不会每轮触发
             _LOGGER.error("局域网查询 %s 异常：%s", dev.name, err, exc_info=True)
+        if isinstance(result, dict) and not result.get("error"):
+            dev.last_channel = "lan"
+            return result
         if isinstance(result, dict) and result.get("error"):
             # 保留局域网失败原因：ERROR 里只写「云端未建立长连接」会掩盖真正的
             # 局域网超时/认证失败，排查时容易误判成纯云端问题。
@@ -1985,6 +1992,8 @@ class WanjialeApi:
                 return {"error": f"局域网：{lan_reason}；云端：{err}"}
             if isinstance(result, dict) and result.get("error"):
                 result = {"error": f"局域网：{lan_reason}；云端：{result.get('error')}"}
+            elif isinstance(result, dict):
+                dev.last_channel = "cloud"
         return result
 
     def _query_device_cloud(self, dev: WanjialeDevice, timeout: float) -> Dict[str, Any]:

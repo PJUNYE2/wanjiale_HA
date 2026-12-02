@@ -113,6 +113,7 @@ async def async_setup_entry(
                 entities.append(WanjialeSensor(dev, coordinator, spec))
         if _has_fault_point(dev, plugin):
             entities.append(WanjialeFaultSensor(dev, coordinator))
+        entities.append(WanjialeConnectionSensor(dev, coordinator))
     _LOGGER.debug("创建 %d 个状态传感器", len(entities))
     async_add_entities(entities, True)
 
@@ -195,6 +196,53 @@ class WanjialeFaultSensor(WanjialeEntity, SensorEntity):
             attrs["故障标题"] = self._device.parsed.get("fault_text")
             attrs["官方排查指引"] = "该机型未收录故障文案，请查阅随箱说明书或官方应用"
         return attrs
+
+
+class WanjialeConnectionSensor(WanjialeEntity, SensorEntity):
+    """当前通信通道诊断传感器：显示最近一次成功通信走局域网还是云端。"""
+
+    _entity_key = "connection_mode"
+    _attr_name = "连接方式"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def icon(self) -> str:
+        channel = getattr(self._device, "last_channel", None)
+        if not self._device.online:
+            return "mdi:lan-disconnect"
+        if channel == "lan":
+            return "mdi:lan"
+        if channel == "cloud":
+            return "mdi:cloud-outline"
+        return "mdi:lan-pending"
+
+    @property
+    def native_value(self) -> str:
+        if not self._device.online:
+            return "离线"
+        channel = getattr(self._device, "last_channel", None)
+        if channel == "lan":
+            return "局域网"
+        if channel == "cloud":
+            return "云端"
+        return "未知"
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        proto = getattr(self._device, "_protocol", None)
+        lan_connected = bool(proto and proto.is_local_connected(self._device.did))
+        cloud_connected = bool(proto and getattr(proto, "_socket", None) is not None)
+        lan_addr = (
+            f"{self._device.local_host}:{self._device.local_port}"
+            if self._device.local_host
+            else "未发现"
+        )
+        return {
+            "局域网可用": self._device.is_lan_available(),
+            "局域网已连接": lan_connected,
+            "局域网地址": lan_addr,
+            "云端长连接": cloud_connected,
+        }
 
 
 class WanjialeRawStateSensor(WanjialeEntity, SensorEntity):

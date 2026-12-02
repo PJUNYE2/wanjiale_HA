@@ -118,6 +118,7 @@ def _device_snapshot(dev: WanjialeDevice, protocol: Optional[Any] = None) -> Dic
         "device_version": dev.ver,
         "online": dev.online,
         "cloud_online": dev.cloud_online,
+        "last_channel": getattr(dev, "last_channel", None),
         "query_fail_streak": dev._query_fail_streak,
         "last_seen_online": dev._last_seen_online or None,
         "lan": {
